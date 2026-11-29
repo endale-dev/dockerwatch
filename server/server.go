@@ -3,23 +3,33 @@ package server
 import (
 	"context"
 	"dockerwatch/docker"
+	"dockerwatch/metrics"
 	"net/http"
+	"time"
 )
 
 type ContainerSource interface {
 	ListAllContainers(context.Context) ([]docker.Container, error)
 }
 
-type Server struct {
-	dockerClient ContainerSource
+type MetricSource interface {
+	Current() metrics.Snapshot
+	History(context.Context, string, time.Time) ([]docker.Sample, error)
 }
 
-func NewServer(dockerClient ContainerSource) *Server {
-	return &Server{dockerClient: dockerClient}
+type Server struct {
+	dockerClient ContainerSource
+	metricSource MetricSource
+}
+
+func NewServer(dockerClient ContainerSource, metricSource MetricSource) *Server {
+	return &Server{dockerClient: dockerClient, metricSource: metricSource}
 }
 
 func (srv *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/containers", srv.AllContainersListHandler)
+	mux.HandleFunc("GET /api/overview", srv.OverviewHandler)
+	mux.HandleFunc("GET /api/history", srv.HistoryHandler)
 	return mux
 }

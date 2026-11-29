@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"dockerwatch/docker"
+	"dockerwatch/metrics"
 	"dockerwatch/server"
 	"log"
 	"net/http"
@@ -14,6 +16,19 @@ func main() {
 		log.Fatal(err)
 	}
 	defer dockerClient.Close()
+	path := os.Getenv("DOCKERWATCH_DB")
+	if path == "" {
+		path = "data/dockerwatch.db"
+	}
+	store, err := metrics.Open(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer store.Close()
+	monitor := metrics.NewMonitor(dockerClient, store)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go monitor.Run(ctx)
 
 	address := os.Getenv("DOCKERWATCH_ADDR")
 	if address == "" {
@@ -21,5 +36,7 @@ func main() {
 	}
 
 	log.Printf("Dockerwatch listening on %s", address)
-	log.Fatal(http.ListenAndServe(address, server.NewServer(dockerClient).Handler()))
+	if err := http.ListenAndServe(address, server.NewServer(dockerClient, monitor).Handler()); err != nil {
+		log.Print(err)
+	}
 }
