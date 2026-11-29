@@ -1,50 +1,73 @@
 # Dockerwatch
 
-A local dashboard for Docker containers. It shows live CPU, memory, network, disk, and process usage, and keeps recent resource history in SQLite.
+A local Docker dashboard with resource history, container controls, and image management.
 
-## Desktop preview
+## Install
 
-Captured from a live Docker engine with an nginx container, a CPU-limited Alpine worker, and a completed Alpine container. These are real readings from the test workloads.
+Download an archive from [Releases](https://github.com/endale-dev/dockerwatch/releases/latest) and extract it. Choose `amd64` for x64 processors or `arm64` for ARM processors, including Apple Silicon. Binaries are provided for Windows, Linux, and macOS (`darwin`).
 
-### CPU history
+Start Docker, then run the executable:
 
-![Desktop dashboard showing live CPU history and the container inventory](docs/screenshots/desktop-cpu.png)
+```sh
+dockerwatch --port 9000
+```
 
-### Memory history
+From the extracted directory, use `./dockerwatch --port 9000` on Linux/macOS or `.\dockerwatch.exe --port 9000` in PowerShell. On Linux/macOS, run `chmod +x dockerwatch` if needed. Put the executable in a directory on your PATH to use `dockerwatch` from anywhere.
 
-![Desktop dashboard showing nginx memory history and resource details](docs/screenshots/desktop-memory.png)
+Open [localhost:9000](http://localhost:9000). The executable includes the UI and SQLite driver. No Go installation, source checkout, or web folder is needed. Docker Engine must be installed and accessible to your user.
 
-CPU usage is measured per core: 100% equals one fully used core. Memory uses binary units (KiB, MiB, GiB). Network and disk readings are cumulative counters, not transfer rates.
+## CLI
 
-## Run
+| Option | Default |
+| --- | --- |
+| `--port` | `8080` |
+| `--host` | `127.0.0.1` |
+| `--db` | User config directory + `dockerwatch/metrics.db` |
+| `--version` | Print the version and exit |
+| `--help` | Show command options |
 
-1. Start Docker.
-2. From the project directory, run `go run .`.
-3. Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
+`DOCKERWATCH_ADDR` and `DOCKERWATCH_DB` are supported; command flags take precedence. Standard Docker environment settings, including `DOCKER_HOST`, select the engine. The default address is local only. The app has no login system, so keep it on a trusted interface.
 
-The downloaded executable includes the UI and SQLite driver; Go is only required when building from source (`go build -o dockerwatch .`). Dockerwatch connects to the Docker daemon configured by your Docker environment. The default server address listens on the local machine only.
+The default database lives under `%AppData%` on Windows, `~/.config` on Linux (or `XDG_CONFIG_HOME`), and `~/Library/Application Support` on macOS. Use `--db` to choose another location or an existing database.
 
-## Configuration
+## Desktop
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `DOCKERWATCH_ADDR` | `127.0.0.1:8080` | Dashboard listen address |
-| `DOCKERWATCH_DB` | OS user config directory + `dockerwatch/metrics.db` | SQLite file path |
+The overview shows CPU, memory, network, disk, and process readings. The sidebar collapses and remembers its state.
 
-Dockerwatch samples running containers about every five seconds. It retains seven days of history and displays up to 720 points per graph. The dashboard is bundled into the executable and works from any directory. Flags `--port`, `--host`, and `--db` override the environment. Use `--help` or `--version` for CLI information.
+![Desktop overview with live CPU history and container controls](docs/screenshots/desktop-cpu.png)
+
+![Desktop memory history](docs/screenshots/desktop-memory.png)
+
+The Containers tab supports start, stop, restart, pause, and resume. Stop and restart require confirmation. The Images tab supports search, copying IDs, and confirmed removal. Removal never uses Docker's force option.
+
+![Desktop image management](docs/screenshots/desktop-images.png)
+
+CPU is measured per core: 100% equals one fully used core. Memory uses binary units. Network and disk values are cumulative counters. Running containers are sampled about every five seconds. SQLite retains seven days of history, with up to 720 samples displayed per graph.
 
 ## API
 
-| Route | Description |
+| Method and route | Purpose |
 | --- | --- |
-| `GET /api/containers` | Current container list |
-| `GET /api/overview` | Live resource snapshot |
-| `GET /api/history?id=<container-id>&minutes=60` | Stored samples for a container |
+| `GET /api/containers` | Container list |
+| `GET /api/overview` | Resource snapshot |
+| `GET /api/history?id=<id>&minutes=60` | Stored samples |
+| `GET /api/images` | Local images |
+| `POST /api/containers/<id>/<action>` | `start`, `stop`, `restart`, `pause`, or `resume` |
+| `DELETE /api/images/<id>` | Remove an image without forcing |
 
-Dockerwatch is read only: it does not start, stop, or modify containers.
+Mutation requests require `X-Dockerwatch-Request: 1`. Browser requests must come from the same origin.
 
-## Verification
+## Build and verify
 
-Run `go test ./...`, `go vet ./...`, and `node --check web/app.js` to check the backend and frontend syntax. Node is only needed for the JavaScript syntax check.
+Go 1.27.2 or newer is required to build from source:
 
-The desktop review covered live Linux container metrics, running and stopped states, search, filters, container selection, graph ranges, refresh behavior, and SQLite history after restarting the app. Native Windows CPU calculation is covered by a unit test; it has not been exercised against a Windows container daemon.
+```sh
+go test ./...
+go vet ./...
+go build -o dockerwatch .
+node --check web/app.js
+```
+
+Node is only used for the optional JavaScript syntax check. Pushing a version tag such as `v0.2.0` builds all six OS/architecture targets, packages them with SHA-256 checksums, and publishes a GitHub release.
+
+Verified with real Linux containers: metrics, pause/resume/start/stop/restart, cancellation, image deletion conflicts, image removal, filtering, search, SQLite persistence, and the bundled Windows executable launched outside the repository. Linux x64 and ARM64 binaries also execute in Docker. Native Windows container CPU calculation has unit coverage. macOS and Windows ARM64 are cross-compiled; native runtime testing remains unverified.

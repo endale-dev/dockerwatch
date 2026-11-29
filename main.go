@@ -54,14 +54,20 @@ func run() error {
 	go func() { defer close(done); monitor.Run(ctx) }()
 	defer func() { cancel(); <-done }()
 	httpServer := &http.Server{Handler: server.NewServer(dockerClient, monitor).Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
+	shutdownDone := make(chan struct{})
 	go func() {
+		defer close(shutdownDone)
 		<-ctx.Done()
 		shutdown, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()
-		httpServer.Shutdown(shutdown)
+		if err := httpServer.Shutdown(shutdown); err != nil {
+			httpServer.Close()
+		}
 	}()
 	fmt.Printf("Dockerwatch http://%s\n", listener.Addr())
 	err = httpServer.Serve(listener)
+	cancel()
+	<-shutdownDone
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

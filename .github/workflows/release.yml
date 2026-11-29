@@ -31,13 +31,16 @@ jobs:
           if [ "$GOOS" = windows ]; then binary=dockerwatch.exe; fi
           go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o "package/$binary" .
           cp README.md package/
+          cp -r docs package/
           name="dockerwatch_${GOOS}_${GOARCH}"
           if [ "$GOOS" = windows ]; then
-            (cd package && zip "../dist/$name.zip" "$binary" README.md)
+            (cd package && zip -r "../dist/$name.zip" "$binary" README.md docs)
+            archive="$name.zip"
           else
-            tar -czf "dist/$name.tar.gz" -C package "$binary" README.md
+            tar -czf "dist/$name.tar.gz" -C package "$binary" README.md docs
+            archive="$name.tar.gz"
           fi
-          (cd dist && sha256sum *) > "dist/$name.sha256"
+          (cd dist && sha256sum "$archive") > "dist/$name.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: dockerwatch_${{ matrix.os }}_${{ matrix.arch }}
