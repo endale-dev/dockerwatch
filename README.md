@@ -2,6 +2,20 @@
 
 A local dashboard for Docker containers. It shows live CPU, memory, network, disk, and process usage, and keeps recent resource history in SQLite.
 
+## Desktop preview
+
+Captured from a live Docker engine with an nginx container, a CPU-limited Alpine worker, and a completed Alpine container. These are real readings from the test workloads.
+
+### CPU history
+
+![Desktop dashboard showing live CPU history and the container inventory](docs/screenshots/desktop-cpu.png)
+
+### Memory history
+
+![Desktop dashboard showing nginx memory history and resource details](docs/screenshots/desktop-memory.png)
+
+CPU usage is measured per core: 100% equals one fully used core. Memory uses binary units (KiB, MiB, GiB). Network and disk readings are cumulative counters, not transfer rates.
+
 ## Run
 
 1. Start Docker.
@@ -28,3 +42,9 @@ Dockerwatch samples running containers about every five seconds. It retains seve
 | `GET /api/history?id=<container-id>&minutes=60` | Stored samples for a container |
 
 Dockerwatch is read only: it does not start, stop, or modify containers.
+
+## Verification
+
+Run `go test ./...`, `go vet ./...`, and `node --check web/app.js` to check the backend and frontend syntax. Node is only needed for the JavaScript syntax check.
+
+The desktop review covered live Linux container metrics, running and stopped states, search, filters, container selection, graph ranges, refresh behavior, and SQLite history after restarting the app. Native Windows CPU calculation is covered by a unit test; it has not been exercised against a Windows container daemon.
