@@ -3,25 +3,23 @@ package main
 import (
 	"dockerwatch/docker"
 	"dockerwatch/server"
-	"fmt"
 	"log"
 	"net/http"
+	"os"
 )
 
+func main() {
+	dockerClient, err := docker.NewDockerClient()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer dockerClient.Close()
 
-
-func main(){
-	
-    dockerClient,err:=docker.NewDockerClient()
-	if err!=nil{
-		log.Fatal("Failed to Create Docker client ",err)
+	address := os.Getenv("DOCKERWATCH_ADDR")
+	if address == "" {
+		address = ":8080"
 	}
 
-	srv:=server.NewServer(dockerClient)
-    http.HandleFunc("/", srv.AllContainersListHandler)
-
-	fmt.Println("Server Running on port 8080")
-	http.ListenAndServe(":8080", nil)
-	
-
+	log.Printf("Dockerwatch listening on %s", address)
+	log.Fatal(http.ListenAndServe(address, server.NewServer(dockerClient).Handler()))
 }

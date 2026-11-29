@@ -1,18 +1,10 @@
 package docker
 
-
-import(
-	"github.com/moby/moby/client"
-	
-)
-
-type DockerClient struct{
-	client *client.Client
-}
-
-
-type Container struct{
-	ID string `json:"id"`
-	Status string `json:"status"`
-	Image string `json:"image"`
+type Container struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Image   string `json:"image"`
+	State   string `json:"state"`
+	Status  string `json:"status"`
+	Created int64  `json:"created"`
 }
