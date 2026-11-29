@@ -29,3 +29,18 @@ func TestSampleWithMissingPreviousCPU(t *testing.T) {
 		t.Fatalf("expected zero CPU without a previous sample, got %f", sample.CPUPercent)
 	}
 }
+
+func TestWindowsCPUAndReclaimableMemory(t *testing.T) {
+	stats := container.StatsResponse{
+		OSType: "windows", Read: time.Unix(101, 0), PreRead: time.Unix(100, 0),
+		CPUStats:    container.CPUStats{CPUUsage: container.CPUUsage{TotalUsage: 6000000}},
+		PreCPUStats: container.CPUStats{CPUUsage: container.CPUUsage{TotalUsage: 1000000}},
+	}
+	if sample := sampleFromStats("windows", stats); sample.CPUPercent != 50 {
+		t.Fatalf("expected half a core, got %v", sample.CPUPercent)
+	}
+	stats = container.StatsResponse{MemoryStats: container.MemoryStats{Usage: 1024, Stats: map[string]uint64{"inactive_file": 1024}}}
+	if sample := sampleFromStats("linux", stats); sample.MemoryBytes != 0 {
+		t.Fatalf("reclaimable memory included: %d", sample.MemoryBytes)
+	}
+}

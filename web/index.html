@@ -10,29 +10,11 @@
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="/" aria-label="Dockerwatch home">
-        <span class="brand-mark"><i></i><i></i><i></i><i></i></span>
-        <span>docker<span class="brand-accent">watch</span></span>
-      </a>
-      <div class="side-label">WORKSPACE</div>
-      <nav class="side-nav" aria-label="Main navigation">
-        <a class="nav-link active" href="#overview"><span class="nav-icon">◈</span> Overview</a>
-        <a class="nav-link" href="#containers"><span class="nav-icon">▤</span> Containers</a>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="side-card">
-          <span class="side-card-icon">◉</span>
-          <strong>Local monitoring</strong>
-          <p>Metrics stay on this machine in a local SQLite database.</p>
-        </div>
-        <div class="side-foot">DOCKERWATCH <span>•</span> LOCAL</div>
-      </div>
-    </aside>
+
 
     <main class="main-content" id="overview">
       <header class="topbar">
-        <div class="breadcrumb">Workspace <span>/</span> <strong>Overview</strong></div>
+        <div class="breadcrumb"><strong>dockerwatch</strong><span>/</span> Local engine</div>
         <div class="mobile-brand">docker<span>watch</span></div>
         <div class="top-actions">
           <span id="clock" class="clock"></span>
@@ -42,28 +24,21 @@
       </header>
 
       <div class="content-wrap">
-        <section class="intro">
-          <div>
-            <div class="eyebrow"><span class="eyebrow-line"></span> LIVE SYSTEM OVERVIEW</div>
-            <h1>Everything running.<br><span>All in one view.</span></h1>
-            <p>Keep a clear eye on your containers and the resources they use.</p>
-          </div>
-          <div class="intro-art" aria-hidden="true"><span class="art-ring ring-one"></span><span class="art-ring ring-two"></span><span class="art-core">◈</span></div>
-        </section>
+<section class="intro"><div><h1>Containers</h1><p>Resource usage and recent history from your Docker engine.</p></div><span class="sample-note">Sample interval · 5 seconds</span></section>
 
         <div id="notice" class="notice" hidden></div>
 
         <section class="stats-grid" aria-label="Resource summary">
           <article class="stat-card"><div class="stat-top"><span>Running containers</span><span class="stat-symbol mint">◈</span></div><div class="stat-value" id="running-count">—</div><div class="stat-caption" id="running-caption">Waiting for Docker</div></article>
           <article class="stat-card"><div class="stat-top"><span>CPU usage</span><span class="stat-symbol blue">⌁</span></div><div class="stat-value" id="cpu-total">—</div><div class="stat-caption">Across running containers</div></article>
-          <article class="stat-card"><div class="stat-top"><span>Memory usage</span><span class="stat-symbol purple">▥</span></div><div class="stat-value" id="memory-total">—</div><div class="stat-caption">Current working set</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Memory usage</span><span class="stat-symbol purple">▥</span></div><div class="stat-value" id="memory-total">—</div><div class="stat-caption">Excludes reclaimable file cache</div></article>
           <article class="stat-card"><div class="stat-top"><span>Total containers</span><span class="stat-symbol amber">▦</span></div><div class="stat-value" id="container-count">—</div><div class="stat-caption">Including stopped containers</div></article>
         </section>
 
         <section class="analytics-grid" aria-label="Resource activity">
           <article class="panel graph-panel">
             <div class="panel-head graph-head">
-              <div><div class="panel-kicker">PERFORMANCE</div><h2>Resource activity</h2><p>Recent usage for a selected container</p></div>
+              <div><div class="panel-kicker">PERFORMANCE</div><h2>Resource activity</h2><p>CPU is measured per core: 100% equals one full core.</p></div>
               <select id="container-select" aria-label="Select container"><option value="">No containers</option></select>
             </div>
             <div class="chart-toolbar">
@@ -80,8 +55,8 @@
             <div class="detail-list">
               <div class="detail-item"><span><i class="detail-icon mint">⌁</i> CPU</span><strong id="detail-cpu">—</strong></div>
               <div class="detail-item"><span><i class="detail-icon blue">▥</i> Memory</span><strong id="detail-memory">—</strong></div>
-              <div class="detail-item"><span><i class="detail-icon purple">↔</i> Network I/O</span><strong id="detail-network">—</strong></div>
-              <div class="detail-item"><span><i class="detail-icon amber">▤</i> Disk I/O</span><strong id="detail-disk">—</strong></div>
+              <div class="detail-item"><span><i class="detail-icon purple">↔</i> Network total</span><strong id="detail-network">—</strong></div>
+              <div class="detail-item"><span><i class="detail-icon amber">▤</i> Disk total</span><strong id="detail-disk">—</strong></div>
               <div class="detail-item"><span><i class="detail-icon rose">♧</i> Processes</span><strong id="detail-pids">—</strong></div>
             </div>
             <div class="detail-bottom"><span>CONTAINER ID</span><code id="detail-id">—</code></div>
@@ -90,7 +65,7 @@
 
         <section class="panel containers-panel" id="containers">
           <div class="panel-head list-head"><div><div class="panel-kicker">INVENTORY</div><h2>Containers <span id="list-count" class="count-pill">0</span></h2><p>Live status and resource usage</p></div><div class="list-actions"><label class="search-box"><span>⌕</span><input id="search" type="search" placeholder="Search containers" aria-label="Search containers"></label><div class="segmented filters" role="group" aria-label="Filter containers"><button class="selected" data-filter="all" type="button">All</button><button data-filter="running" type="button">Running</button><button data-filter="stopped" type="button">Stopped</button></div></div></div>
-          <div class="table-scroll"><table><thead><tr><th>CONTAINER</th><th>STATUS</th><th>CPU</th><th>MEMORY</th><th>NETWORK I/O</th></tr></thead><tbody id="container-rows"><tr><td colspan="5" class="table-empty">Waiting for container data…</td></tr></tbody></table></div>
+          <div class="table-scroll"><table><thead><tr><th>CONTAINER</th><th>STATUS</th><th>CPU</th><th>MEMORY</th><th>NETWORK RX / TX</th></tr></thead><tbody id="container-rows"><tr><td colspan="5" class="table-empty">Waiting for container data…</td></tr></tbody></table></div>
         </section>
         <footer class="footer"><span>Dockerwatch monitors your local Docker daemon</span><span id="last-updated">Waiting for first update</span></footer>
       </div>

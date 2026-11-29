@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -8,7 +9,9 @@ import (
 )
 
 func (srv *Server) AllContainersListHandler(w http.ResponseWriter, r *http.Request) {
-	containers, err := srv.dockerClient.ListAllContainers(r.Context())
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	containers, err := srv.dockerClient.ListAllContainers(ctx)
 	if err != nil {
 		http.Error(w, "Docker is unavailable", http.StatusBadGateway)
 		return

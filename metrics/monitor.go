@@ -122,6 +122,9 @@ func (m *Monitor) Refresh(ctx context.Context) {
 	for _, view := range views {
 		if strings.EqualFold(view.State, "running") {
 			snapshot.Totals.Running++
+			if view.Metrics == nil {
+				snapshot.Error = "Some container metrics are unavailable; totals may be incomplete"
+			}
 		}
 		if view.Metrics != nil {
 			snapshot.Totals.CPUPercent += view.Metrics.CPUPercent

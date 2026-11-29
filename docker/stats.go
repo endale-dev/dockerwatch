@@ -33,6 +33,10 @@ func sampleFromStats(id string, stats container.StatsResponse) Sample {
 	previousCPU := stats.PreCPUStats.CPUUsage.TotalUsage
 	system := stats.CPUStats.SystemUsage
 	previousSystem := stats.PreCPUStats.SystemUsage
+	if stats.OSType == "windows" && !stats.PreRead.IsZero() && stats.Read.After(stats.PreRead) && cpu >= previousCPU {
+		elapsed := float64(stats.Read.Sub(stats.PreRead).Nanoseconds()) / 100
+		sample.CPUPercent = float64(cpu-previousCPU) / elapsed * 100
+	}
 	if previousSystem > 0 && cpu >= previousCPU && system > previousSystem {
 		cores := stats.CPUStats.OnlineCPUs
 		if cores == 0 {
@@ -49,7 +53,7 @@ func sampleFromStats(id string, stats container.StatsResponse) Sample {
 		if inactive == 0 {
 			inactive = stats.MemoryStats.Stats["total_inactive_file"]
 		}
-		if inactive < sample.MemoryBytes {
+		if inactive <= sample.MemoryBytes {
 			sample.MemoryBytes -= inactive
 		}
 	} else if stats.MemoryStats.PrivateWorkingSet > 0 {

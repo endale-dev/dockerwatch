@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const bytes = value => {
   if (!Number.isFinite(value)) return "—";
   if (value < 1024) return `${value} B`;
-  const units = ["KB", "MB", "GB", "TB"];
+  const units = ["KiB", "MiB", "GiB", "TiB"];
   let number = value;
   let index = -1;
   do { number /= 1024; index++; } while (number >= 1024 && index < units.length - 1);
@@ -32,7 +32,7 @@ function setNotice(message) {
 }
 
 function renderSummary() {
-  const snapshot = state.snapshot;
+  const snapshot = state.snapshot?.connected ? state.snapshot : null;
   $("running-count").textContent = snapshot ? snapshot.totals.running : "—";
   $("cpu-total").textContent = snapshot ? percent(snapshot.totals.cpu_percent) : "—";
   $("memory-total").textContent = snapshot ? bytes(snapshot.totals.memory_bytes) : "—";
@@ -153,12 +153,14 @@ function choose(id) {
 
 async function loadHistory() {
   const request = ++state.request;
-  state.history = [];
+  const key = `${state.selected}:${state.range}`;
+  if (state.historyKey !== key) state.history = [];
+  state.historyKey = key;
   state.historyError = false;
   drawChart();
   if (!state.selected) return;
   try {
-    const response = await fetch(`/api/history?id=${encodeURIComponent(state.selected)}&minutes=${state.range}`, { cache: "no-store" });
+    const response = await fetch(`/api/history?id=${encodeURIComponent(state.selected)}&minutes=${state.range}`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error("History unavailable");
     const history = await response.json();
     if (request === state.request) {
@@ -168,6 +170,7 @@ async function loadHistory() {
   } catch {
     if (request === state.request) {
       state.historyError = true;
+      state.history = [];
       drawChart();
     }
   }
@@ -191,15 +194,16 @@ function drawChart() {
   const samples = state.history;
   $("chart-empty").hidden = samples.length > 0;
   $("chart-empty").textContent = state.historyError ? "Metric history is unavailable." : state.selected ? "Collecting samples. The graph will appear shortly." : "Select a running container to see its history.";
-  $("chart-legend").textContent = state.metric === "cpu" ? "CPU usage" : "Memory usage";
+  $("chart-legend").textContent = state.metric === "cpu" ? "CPU usage" : "Memory usage (MiB)";
+  document.querySelector(".legend-dot").style.background = state.metric === "cpu" ? "#1766b3" : "#7853a2";
   $("chart-window").textContent = `Last ${state.range < 60 ? `${state.range} minutes` : `${state.range / 60} ${state.range === 60 ? "hour" : "hours"}`}`;
   const values = samples.map(item => state.metric === "cpu" ? item.cpu_percent : item.memory_bytes / 1048576);
   const peak = state.metric === "cpu" ? Math.max(100, ...values) : Math.max(1, ...values);
-  const ceiling = Math.ceil(peak * (state.metric === "cpu" ? 1.1 : 1.2));
+  const ceiling = state.metric === "cpu" ? Math.ceil(peak / 25) * 25 : Math.ceil(peak * 1.2);
   ctx.font = "10px Inter, system-ui, sans-serif";
   ctx.textAlign = "right";
   ctx.fillStyle = "#71859b";
-  ctx.strokeStyle = "#2a3a4e";
+  ctx.strokeStyle = "#e1e6ec";
   ctx.lineWidth = 1;
   for (let i = 0; i < 4; i++) {
     const y = top + (bottom - top) * i / 3;
@@ -211,17 +215,19 @@ function drawChart() {
     ctx.fillText(state.metric === "cpu" ? `${Math.round(label)}%` : `${Math.round(label)}M`, left - 8, y + 3);
   }
   if (!samples.length) return;
-  const x = index => left + (right - left) * (samples.length === 1 ? .5 : index / (samples.length - 1));
+  const firstTime = new Date(samples[0].recorded_at).getTime();
+  const duration = new Date(samples[samples.length - 1].recorded_at).getTime() - firstTime;
+  const x = index => left + (right - left) * (duration > 0 ? (new Date(samples[index].recorded_at).getTime() - firstTime) / duration : .5);
   const y = value => bottom - Math.min(1, value / ceiling) * (bottom - top);
-  const color = state.metric === "cpu" ? "#67e4bd" : "#8faaff";
+  const color = state.metric === "cpu" ? "#1766b3" : "#7853a2";
   ctx.beginPath();
   values.forEach((value, index) => index ? ctx.lineTo(x(index), y(value)) : ctx.moveTo(x(index), y(value)));
   ctx.lineTo(x(values.length - 1), bottom);
   ctx.lineTo(x(0), bottom);
   ctx.closePath();
   const gradient = ctx.createLinearGradient(0, top, 0, bottom);
-  gradient.addColorStop(0, state.metric === "cpu" ? "#67e4bd44" : "#8faaff44");
-  gradient.addColorStop(1, "#67e4bd00");
+  gradient.addColorStop(0, state.metric === "cpu" ? "#1766b322" : "#7853a222");
+  gradient.addColorStop(1, "#ffffff00");
   ctx.fillStyle = gradient;
   ctx.fill();
   ctx.beginPath();
@@ -248,7 +254,7 @@ async function poll() {
   if (state.loading) return;
   state.loading = true;
   try {
-    const response = await fetch("/api/overview", { cache: "no-store" });
+    const response = await fetch("/api/overview", { cache: "no-store", signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error("Dashboard unavailable");
     state.snapshot = await response.json();
     setConnection(state.snapshot.connected ? "online" : "offline", state.snapshot.connected ? "Live" : "Docker offline");
@@ -257,6 +263,7 @@ async function poll() {
     render();
     if (state.selected !== previous || state.selected) loadHistory();
   } catch {
+    state.request++;
     state.snapshot = null;
     state.selected = "";
     state.history = [];
