@@ -31,5 +31,6 @@ func (srv *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/containers", srv.AllContainersListHandler)
 	mux.HandleFunc("GET /api/overview", srv.OverviewHandler)
 	mux.HandleFunc("GET /api/history", srv.HistoryHandler)
+	mux.Handle("/", http.FileServer(http.Dir("web")))
 	return mux
 }

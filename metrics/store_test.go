@@ -36,3 +36,23 @@ func TestStoreHistoryAndPrune(t *testing.T) {
 		t.Fatalf("unexpected pruned history: %+v, %v", history, err)
 	}
 }
+
+func TestHistoryCoversFullRange(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "metrics.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	start := time.Now().UTC().Add(-time.Hour).Truncate(time.Millisecond)
+	samples := make([]docker.Sample, 900)
+	for index := range samples {
+		samples[index] = docker.Sample{ContainerID: "abc", RecordedAt: start.Add(time.Duration(index) * time.Second), CPUPercent: float64(index)}
+	}
+	if err := store.Save(context.Background(), samples); err != nil {
+		t.Fatal(err)
+	}
+	history, err := store.History(context.Background(), "abc", start)
+	if err != nil || len(history) != 720 || history[0].CPUPercent != 0 || history[len(history)-1].CPUPercent != 899 {
+		t.Fatalf("range was truncated: length %d, error %v", len(history), err)
+	}
+}

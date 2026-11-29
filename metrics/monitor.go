@@ -49,7 +49,8 @@ func (m *Monitor) Current() Snapshot {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	result := m.latest
-	result.Containers = append([]ContainerView(nil), result.Containers...)
+	result.Containers = make([]ContainerView, len(m.latest.Containers))
+	copy(result.Containers, m.latest.Containers)
 	return result
 }
 
@@ -58,6 +59,9 @@ func (m *Monitor) History(ctx context.Context, id string, since time.Time) ([]do
 }
 
 func (m *Monitor) Run(ctx context.Context) {
+	if err := m.store.Prune(ctx, time.Now().Add(-7*24*time.Hour)); err != nil {
+		log.Printf("prune metrics: %v", err)
+	}
 	m.Refresh(ctx)
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()

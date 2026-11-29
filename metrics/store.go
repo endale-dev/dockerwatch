@@ -79,7 +79,7 @@ func (s *Store) Save(ctx context.Context, samples []docker.Sample) error {
 func (s *Store) History(ctx context.Context, id string, since time.Time) ([]docker.Sample, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT recorded_at, cpu_percent, memory_bytes, memory_limit,
 		network_rx, network_tx, block_read, block_write, pids FROM samples
-		WHERE container_id = ? AND recorded_at >= ? ORDER BY recorded_at DESC LIMIT 720`, id, since.UnixMilli())
+		WHERE container_id = ? AND recorded_at >= ? ORDER BY recorded_at ASC`, id, since.UnixMilli())
 	if err != nil {
 		return nil, err
 	}
@@ -99,8 +99,13 @@ func (s *Store) History(ctx context.Context, id string, since time.Time) ([]dock
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	for left, right := 0, len(samples)-1; left < right; left, right = left+1, right-1 {
-		samples[left], samples[right] = samples[right], samples[left]
+	if len(samples) > 720 {
+		selected := make([]docker.Sample, 720)
+		for index := range selected {
+			position := index * (len(samples) - 1) / (len(selected) - 1)
+			selected[index] = samples[position]
+		}
+		samples = selected
 	}
 	return samples, nil
 }

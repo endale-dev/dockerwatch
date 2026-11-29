@@ -32,7 +32,7 @@ func main() {
 
 	address := os.Getenv("DOCKERWATCH_ADDR")
 	if address == "" {
-		address = ":8080"
+		address = "127.0.0.1:8080"
 	}
 
 	log.Printf("Dockerwatch listening on %s", address)
