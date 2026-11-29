@@ -35,14 +35,22 @@ type Snapshot struct {
 }
 
 type Monitor struct {
-	source Source
-	store  *Store
-	mu     sync.RWMutex
-	latest Snapshot
+	source  Source
+	store   *Store
+	mu      sync.RWMutex
+	latest  Snapshot
+	refresh chan struct{}
 }
 
 func NewMonitor(source Source, store *Store) *Monitor {
-	return &Monitor{source: source, store: store, latest: Snapshot{Containers: []ContainerView{}}}
+	return &Monitor{source: source, store: store, latest: Snapshot{Containers: []ContainerView{}}, refresh: make(chan struct{}, 1)}
+}
+
+func (m *Monitor) RequestRefresh() {
+	select {
+	case m.refresh <- struct{}{}:
+	default:
+	}
 }
 
 func (m *Monitor) Current() Snapshot {
@@ -72,6 +80,8 @@ func (m *Monitor) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			m.Refresh(ctx)
+		case <-m.refresh:
 			m.Refresh(ctx)
 		case <-prune.C:
 			if err := m.store.Prune(ctx, time.Now().Add(-7*24*time.Hour)); err != nil {
