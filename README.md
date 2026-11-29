@@ -22,16 +22,16 @@ CPU usage is measured per core: 100% equals one fully used core. Memory uses bin
 2. From the project directory, run `go run .`.
 3. Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
-Go 1.27.2 or newer is required. Dockerwatch connects to the Docker daemon configured by your Docker environment. The default server address listens on the local machine only.
+The downloaded executable includes the UI and SQLite driver; Go is only required when building from source (`go build -o dockerwatch .`). Dockerwatch connects to the Docker daemon configured by your Docker environment. The default server address listens on the local machine only.
 
 ## Configuration
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DOCKERWATCH_ADDR` | `127.0.0.1:8080` | Dashboard listen address |
-| `DOCKERWATCH_DB` | `data/dockerwatch.db` | SQLite file path |
+| `DOCKERWATCH_DB` | OS user config directory + `dockerwatch/metrics.db` | SQLite file path |
 
-Dockerwatch samples running containers about every five seconds. It retains seven days of history and displays up to 720 points per graph. The dashboard and its assets are served from the `web` directory, so start the app from the project directory.
+Dockerwatch samples running containers about every five seconds. It retains seven days of history and displays up to 720 points per graph. The dashboard is bundled into the executable and works from any directory. Flags `--port`, `--host`, and `--db` override the environment. Use `--help` or `--version` for CLI information.
 
 ## API
 

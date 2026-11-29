@@ -4,6 +4,7 @@ import (
 	"context"
 	"dockerwatch/docker"
 	"dockerwatch/metrics"
+	"dockerwatch/web"
 	"net/http"
 	"time"
 )
@@ -31,6 +32,6 @@ func (srv *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/containers", srv.AllContainersListHandler)
 	mux.HandleFunc("GET /api/overview", srv.OverviewHandler)
 	mux.HandleFunc("GET /api/history", srv.HistoryHandler)
-	mux.Handle("/", http.FileServer(http.Dir("web")))
+	mux.Handle("/", http.FileServer(http.FS(web.Files)))
 	return mux
 }

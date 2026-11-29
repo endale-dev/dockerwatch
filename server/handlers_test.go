@@ -68,3 +68,15 @@ func TestMetricEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestBundledUI(t *testing.T) {
+	t.Chdir(t.TempDir())
+	handler := NewServer(fakeContainers{}, fakeMetrics{}).Handler()
+	for _, path := range []string{"/", "/app.js", "/styles.css"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK || rec.Body.Len() == 0 {
+			t.Fatalf("missing bundled asset %s: %d", path, rec.Code)
+		}
+	}
+}

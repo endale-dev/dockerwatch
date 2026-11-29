@@ -5,38 +5,65 @@ import (
 	"dockerwatch/docker"
 	"dockerwatch/metrics"
 	"dockerwatch/server"
+	"errors"
+	"flag"
+	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 )
 
 func main() {
+	if err := run(); err != nil && !errors.Is(err, flag.ErrHelp) {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	cfg, err := parseConfig(os.Args[1:], os.Stdout)
+	if err != nil {
+		return err
+	}
+	if cfg.showVersion {
+		fmt.Println("dockerwatch", version)
+		return nil
+	}
+	listener, err := net.Listen("tcp", cfg.address)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.address, err)
+	}
+	defer listener.Close()
 	dockerClient, err := docker.NewDockerClient()
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer dockerClient.Close()
-	path := os.Getenv("DOCKERWATCH_DB")
-	if path == "" {
-		path = "data/dockerwatch.db"
-	}
-	store, err := metrics.Open(path)
+	store, err := metrics.Open(cfg.database)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer store.Close()
-	monitor := metrics.NewMonitor(dockerClient, store)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	go monitor.Run(ctx)
-
-	address := os.Getenv("DOCKERWATCH_ADDR")
-	if address == "" {
-		address = "127.0.0.1:8080"
+	monitor := metrics.NewMonitor(dockerClient, store)
+	done := make(chan struct{})
+	go func() { defer close(done); monitor.Run(ctx) }()
+	defer func() { cancel(); <-done }()
+	httpServer := &http.Server{Handler: server.NewServer(dockerClient, monitor).Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
+	go func() {
+		<-ctx.Done()
+		shutdown, stop := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stop()
+		httpServer.Shutdown(shutdown)
+	}()
+	fmt.Printf("Dockerwatch http://%s\n", listener.Addr())
+	err = httpServer.Serve(listener)
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
 	}
-
-	log.Printf("Dockerwatch listening on %s", address)
-	if err := http.ListenAndServe(address, server.NewServer(dockerClient, monitor).Handler()); err != nil {
-		log.Print(err)
-	}
+	return err
 }
